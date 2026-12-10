@@ -1,6 +1,6 @@
 require('dotenv').config();
 const { Client } = require('discord.js-selfbot-v13');
-const { joinVoiceChannel } = require('@discordjs/voice');
+const { joinVoiceChannel, VoiceConnectionStatus, entersState } = require('@discordjs/voice');
 const express = require('express');
 
 // Web server kecil agar Railway tetap menjaga aplikasi tetap hidup
@@ -49,7 +49,7 @@ function startClient(token, index) {
         return;
       }
 
-      joinVoiceChannel({
+      const connection = joinVoiceChannel({
         channelId: channel.id,
         guildId: guild.id,
         group: client.user.id, // grup unik per akun agar koneksi tidak saling menimpa
@@ -58,7 +58,26 @@ function startClient(token, index) {
         selfMute: SELF_MUTE, // Otomatis mute
       });
 
-      console.log(`[Akun #${index + 1}] Berhasil masuk ke voice channel: ${channel.name}`);
+      connection.on('stateChange', (o, n) => console.log(`[Akun #${index + 1}] Voice: ${o.status} -> ${n.status}`));
+      connection.on('error', (e) => console.error(`[Akun #${index + 1}] Voice error:`, e.message));
+      connection.on(VoiceConnectionStatus.Disconnected, async () => {
+        try {
+          await Promise.race([
+            entersState(connection, VoiceConnectionStatus.Signalling, 5000),
+            entersState(connection, VoiceConnectionStatus.Connecting, 5000),
+          ]);
+        } catch {
+          console.log(`[Akun #${index + 1}] Terputus dari voice, mencoba bergabung lagi...`);
+          try { connection.rejoin(); } catch (e) { console.error(`[Akun #${index + 1}] Rejoin gagal:`, e.message); }
+        }
+      });
+
+      try {
+        await entersState(connection, VoiceConnectionStatus.Ready, 30000);
+        console.log(`[Akun #${index + 1}] Berhasil masuk ke voice channel: ${channel.name}`);
+      } catch {
+        console.error(`[Akun #${index + 1}] Belum Ready setelah 30 detik (status: ${connection.state.status}). Cek izin channel/limit user.`);
+      }
     } catch (error) {
       console.error(`[Akun #${index + 1}] Gagal bergabung ke voice:`, error.message);
     }
