@@ -114,9 +114,28 @@ function startClient(token, index) {
   });
 }
 
+// Batas minimal antar login (default 10 menit). Waktu login terakhir disimpan di file
+// agar deploy/restart berulang tidak login ulang terus. Agar bertahan antar deploy,
+// arahkan STATE_DIR ke path Volume Railway (mis. /data).
+const fs = require('fs');
+const path = require('path');
+const MIN_LOGIN_INTERVAL_MS = (parseInt(process.env.MIN_LOGIN_INTERVAL_MIN, 10) || 10) * 60000;
+const STATE_FILE = path.join(process.env.STATE_DIR || __dirname, '.last-login');
+
+let initialWait = 0;
+try {
+  const last = parseInt(fs.readFileSync(STATE_FILE, 'utf8'), 10);
+  if (last) initialWait = Math.max(0, last + MIN_LOGIN_INTERVAL_MS - Date.now());
+} catch (e) { /* belum ada state */ }
+
+if (initialWait > 0) {
+  console.log(`Login terakhir belum ${MIN_LOGIN_INTERVAL_MS / 60000} menit lalu, menunggu ${Math.ceil(initialWait / 1000)} detik sebelum login.`);
+}
+
 // Jalankan semua token secara bertahap dengan jeda untuk menghindari rate-limit
 tokens.forEach((token, index) => {
   setTimeout(() => {
+    try { fs.writeFileSync(STATE_FILE, String(Date.now())); } catch (e) { /* abaikan */ }
     startClient(token, index);
-  }, index * 5000); // Jeda 5 detik antar akun
+  }, initialWait + index * 5000); // Jeda 5 detik antar akun
 });
