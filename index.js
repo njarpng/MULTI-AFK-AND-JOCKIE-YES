@@ -14,8 +14,8 @@ const tokens = process.env.TOKENS ? process.env.TOKENS.split(',') : [];
 const GUILD_ID = process.env.GUILD_ID;
 const CHANNEL_ID = process.env.CHANNEL_ID;
 const envBool = (v, def) => (v === undefined || v === '' ? def : ['true', '1', 'yes'].includes(String(v).toLowerCase()));
-const SELF_MUTE = process.env.SELF_MUTES ? process.env.SELF_MUTES.split(',') : [];  // default: true
-const SELF_DEAF = process.env.SELF_DEAFS ? process.env.SELF_DEAFS.split(',') : []; // default: false
+const SELF_MUTE = envBool(process.env.SELF_MUTE, true);  // default: true
+const SELF_DEAF = envBool(process.env.SELF_DEAF, false); // default: false
 const TARGET_CHANNEL_ID = process.env.TARGET_CHANNEL_ID; 
 // ID Asli Jockie Music Bot (biasanya diawali 411916947773587456 atau varian premiumnya)
 const JOCKIE_BOT_ID = process.env.JOCKIE_BOT_ID;
@@ -54,8 +54,8 @@ function startClient(token, index) {
         guildId: guild.id,
         group: client.user.id, // grup unik per akun agar koneksi tidak saling menimpa
         adapterCreator: guild.voiceAdapterCreator,
-        selfDeaf: toBool(pick(SELF_DEAF, index), false), // Otomatis deafen
-        selfMute: toBool(pick(SELF_MUTE, index), true), // Otomatis mute
+        selfDeaf: SELF_DEAF, // Otomatis deafen
+        selfMute: SELF_MUTE, // Otomatis mute
       });
 
       console.log(`[Akun #${index + 1}] Berhasil masuk ke voice channel: ${channel.name}`);
